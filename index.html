@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <title>Gra słowna</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --text-color: #f5f5f5;
+            --panel-color: #1e1e1e;
+            --accent-color: #4caf50;
+            --accent-secondary: #ff9800;
+            --btn-bg: #2e7d32;
+            --btn-bg-secondary: #1565c0;
+            --btn-bg-danger: #b71c1c;
+            --btn-text: #ffffff;
+        }
+
+        body.light {
+            --bg-color: #f5f5f5;
+            --text-color: #222222;
+            --panel-color: #ffffff;
+            --accent-color: #2e7d32;
+            --accent-secondary: #fb8c00;
+            --btn-bg: #43a047;
+            --btn-bg-secondary: #1976d2;
+            --btn-bg-danger: #c62828;
+            --btn-text: #ffffff;
+            --input-bg: #ffffff;
+            --input-border: #bbbbbb;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        h1 {
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        #board {
+            margin: 20px 0;
+            padding: 10px;
+            background: var(--panel-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .row {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 5px;
+        }
+        .tile {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #555;
+            margin: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-sizing: border-box;
+        }
+        .tile.correct {
+            background: var(--accent-color);
+            color: #fff;
+            border-color: var(--accent-color);
+        }
+        .tile.present {
+            background: var(--accent-secondary);
+            color: #fff;
+            border-color: var(--accent-secondary);
+        }
+        .tile.absent {
+            background: #555;
+            color: #ccc;
+            border-color: #555;
+        }
+        #controls {
+            margin: 10px 0;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        #guessInput {
+            padding: 5px 8px;
+            font-size: 18px;
+            text-transform: uppercase;
+            border-radius: 4px;
+            border: 1px solid var(--input-border, #777);
+            background: var(--input-bg, #202020);
+            color: var(--text-color);
+        }
+        #guessButton, #newGameButton, #hintButton, #themeToggle, #revealButton {
+            padding: 6px 12px;
+            font-size: 15px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            color: var(--btn-text);
+            transition: background 0.2s ease, transform 0.05s ease, box-shadow 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+        #newGameButton {
+            background: var(--btn-bg-secondary);
+        }
+        #guessButton {
+            background: var(--btn-bg);
+        }
+        #hintButton {
+            background: var(--btn-bg-danger);
+        }
+        #themeToggle {
+            background: #555;
+        }
+        #revealButton {
+            background: var(--accent-secondary);
+        }
+        #guessButton:hover,
+        #newGameButton:hover,
+        #hintButton:hover,
+        #themeToggle:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+        }
+        #keyboard {
+            margin-top: 15px;
+            max-width: 500px;
+            padding: 10px;
+            background: var(--panel-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        #keyboard .key {
+            display: inline-block;
+            width: 30px;
+            height: 36px;
+            margin: 2px;
+            border-radius: 4px;
+            background: #333;
+            color: #f5f5f5;
+            text-align: center;
+            line-height: 36px;
+            cursor: default;
+            font-weight: bold;
+        }
+        #keyboard .key.correct {
+            background: var(--accent-color);
+            color: #fff;
+        }
+        #keyboard .key.present {
+            background: var(--accent-secondary);
+            color: #fff;
+        }
+        #keyboard .key.absent {
+            background: #b71c1c;
+            color: #fff;
+        }
+        #message {
+            margin-top: 10px;
+            min-height: 24px;
+            font-weight: 500;
+        }
+        #hintText {
+            margin-top: 8px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>Odgadnij słowo</h1>
+    <div style="margin-bottom:6px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center;">
+        <button id="newGameButton">Nowa gra</button>
+        <button id="themeToggle">Tryb noc / dzień</button>
+        <span id="pointsDisplay" style="min-width:120px; text-align:center; font-weight:bold;"></span>
+    </div>
+    <div id="board"></div>
+
+    <div id="controls">
+        <input id="guessInput" type="text" autocomplete="off" />
+        <button id="guessButton">Zgadnij</button>
+        <button id="hintButton">Podpowiedź (300)</button>
+        <button id="revealButton">Losowa litera (50)</button>
+    </div>
+
+    <div id="keyboard"></div>
+    <div id="message"></div>
+    <div id="hintText"></div>
+
+    <script>
+        let wordLength = 0;
+        let maxTries = 6;
+        let currentRow = 0;
+        let points = 0;
+        let forcedCorrectLetters = new Set();
+
+        const alphabet = 'AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ';
+
+        function createBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            for (let r = 0; r < maxTries; r++) {
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.dataset.index = r;
+                for (let c = 0; c < wordLength; c++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.dataset.col = c;
+                    row.appendChild(tile);
+                }
+                board.appendChild(row);
+            }
+        }
+
+        function createKeyboard() {
+            const kb = document.getElementById('keyboard');
+            kb.innerHTML = '';
+            for (const ch of alphabet) {
+                const span = document.createElement('span');
+                span.className = 'key';
+                span.textContent = ch;
+                span.dataset.letter = ch;
+                kb.appendChild(span);
+            }
+        }
+
+        function setMessage(text) {
+            document.getElementById('message').textContent = text || '';
+        }
+
+        function setHintText(text) {
+            document.getElementById('hintText').textContent = text || '';
+        }
+
+        function updatePointsDisplay() {
+            document.getElementById('pointsDisplay').textContent = 'Punkty: ' + points;
+        }
+
+        function loadPoints() {
+            try {
+                const stored = localStorage.getItem('wordGamePoints');
+                if (stored !== null && !isNaN(parseInt(stored, 10))) {
+                    points = parseInt(stored, 10);
+                } else {
+                    points = 0;
+                }
+            } catch (e) {
+                points = 0;
+            }
+            updatePointsDisplay();
+        }
+
+        function savePoints() {
+            try {
+                localStorage.setItem('wordGamePoints', String(points));
+            } catch (e) {}
+            updatePointsDisplay();
+        }
+
+        function updateBoardFromGuesses(guesses) {
+            const board = document.getElementById('board');
+            guesses.forEach((g, rowIndex) => {
+                const row = board.querySelector(`.row[data-index="${rowIndex}"]`);
+                if (!row) return;
+                g.guess.forEach((letter, colIndex) => {
+                    const tile = row.children[colIndex];
+                    tile.textContent = letter;
+                    tile.classList.remove('correct', 'present', 'absent');
+                    tile.classList.add(g.result[colIndex]);
+                });
+            });
+            currentRow = guesses.length;
+        }
+
+        function updateKeyboard(keyboardStates) {
+            const kb = document.getElementById('keyboard');
+            for (const keyElem of kb.querySelectorAll('.key')) {
+                const letter = keyElem.dataset.letter;
+                const state = keyboardStates[letter];
+                keyElem.classList.remove('correct', 'present', 'absent');
+                if (state) {
+                    keyElem.classList.add(state);
+                }
+                if (forcedCorrectLetters.has(letter)) {
+                    keyElem.classList.remove('present', 'absent');
+                    keyElem.classList.add('correct');
+                }
+            }
+        }
+
+        function startNewGame() {
+            fetch('game.php?action=new')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        wordLength = data.wordLength;
+                        maxTries = data.maxTries;
+                        currentRow = 0;
+                        forcedCorrectLetters = new Set();
+                        createBoard();
+                        createKeyboard();
+                        setMessage('Nowa gra rozpoczęta. Masz ' + maxTries + ' prób.');
+                        setHintText('');
+                        const input = document.getElementById('guessInput');
+                        input.value = '';
+                        input.maxLength = wordLength;
+                        input.focus();
+
+                    } else {
+                        setMessage('Błąd przy inicjowaniu gry.');
+                    }
+                })
+                .catch(() => setMessage('Błąd połączenia z serwerem.'));
+        }
+
+        function sendGuess() {
+            const input = document.getElementById('guessInput');
+            let guess = input.value.trim().toUpperCase();
+            if (!guess || guess.length !== wordLength) {
+                setMessage('Wpisz słowo o długości ' + wordLength + ' liter.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('action', 'guess');
+            formData.append('guess', guess);
+
+            fetch('game.php', {
+                method: 'POST',
+                body: formData
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'error') {
+                        setMessage(data.message || 'Błąd.');
+                        return;
+                    }
+
+                    updateBoardFromGuesses(data.guesses);
+                    updateKeyboard(data.keyboard || {});
+
+                    if (data.status === 'won') {
+                        setMessage('Brawo! Odgadłeś słowo: ' + (data.secret || '') + '. Kliknij "Nowa gra" aby zagrać ponownie.');
+                        points += 150;
+                        savePoints();
+                        if (window.Swal) {
+                            Swal.fire('Wygrana!', 'Otrzymujesz 150 punktów.', 'success')
+                                .then(() => {
+                                    startNewGame();
+                                });
+                        } else {
+                            alert('Wygrana! Otrzymujesz 150 punktów.');
+                            startNewGame();
+                        }
+                    } else if (data.status === 'lost' || data.remaining <= 0) {
+                        const lostMsg = 'Koniec gry. Szukane słowo: ' + (data.secret || '') + '. Kliknij \"Nowa gra\" aby spróbować ponownie.';
+                        setMessage(lostMsg);
+                        if (window.Swal) {
+                            Swal.fire('Przegrana', 'Szukane słowo: ' + (data.secret || ''), 'error')
+                                .then(() => {
+                                    startNewGame();
+                                });
+                        } else {
+                            alert(lostMsg);
+                            startNewGame();
+                        }
+                    } else {
+                        setMessage('Pozostało prób: ' + data.remaining + '.');
+                        input.value = '';
+                        input.focus();
+                    }
+                })
+                .catch(() => setMessage('Błąd połączenia z serwerem.'));
+        }
+
+        function requestHint() {
+            if (points < 300) {
+                if (window.Swal) {
+                    Swal.fire('Za mało punktów', 'Podpowiedź kosztuje 300 punktów.', 'warning');
+                } else {
+                    alert('Za mało punktów. Podpowiedź kosztuje 300 punktów.');
+                }
+                return;
+            }
+
+            points -= 300;
+            savePoints();
+
+            fetch('game.php?action=hint')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        const hintText = data.hint || '';
+                        if (window.Swal) {
+                            Swal.fire({
+                                title: 'Podpowiedź',
+                                text: hintText,
+                                icon: 'info',
+                                confirmButtonText: 'OK'
+                            });
+                        } else {
+                            alert('Podpowiedź: ' + hintText);
+                        }
+                        setHintText('Podpowiedź: ' + hintText);
+                    } else {
+                        const msg = data.message || 'Brak podpowiedzi.';
+                        if (window.Swal) {
+                            Swal.fire('Informacja', msg, 'info');
+                        }
+                        setHintText(msg);
+                    }
+                })
+                .catch(() => {
+                    const msg = 'Błąd pobierania podpowiedzi.';
+                    if (window.Swal) {
+                        Swal.fire('Błąd', msg, 'error');
+                    }
+                    setHintText(msg);
+                });
+        }
+
+        function requestReveal() {
+            if (points < 50) {
+                if (window.Swal) {
+                    Swal.fire('Za mało punktów', 'Losowa litera kosztuje 50 punktów.', 'warning');
+                } else {
+                    alert('Za mało punktów. Losowa litera kosztuje 50 punktów.');
+                }
+                return;
+            }
+
+            points -= 50;
+            savePoints();
+
+            fetch('game.php?action=reveal')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        const pos = data.position;
+                        const letter = (data.letter || '').toUpperCase();
+                        if (letter) {
+                            forcedCorrectLetters.add(letter);
+                            const kb = document.getElementById('keyboard');
+                            for (const keyElem of kb.querySelectorAll('.key')) {
+                                if (keyElem.dataset.letter === letter) {
+                                    keyElem.classList.remove('present', 'absent');
+                                    keyElem.classList.add('correct');
+                                }
+                            }
+                        }
+                        const text = pos + ' litera ' + letter;
+                        setHintText('Ujawniona litera: ' + text);
+                        if (window.Swal) {
+                            Swal.fire('Ujawniona litera', text, 'info');
+                        } else {
+                            alert('Ujawniona litera: ' + text);
+                        }
+                    } else {
+                        const msg = data.message || 'Brak liter do ujawnienia.';
+                        if (window.Swal) {
+                            Swal.fire('Informacja', msg, 'info');
+                        } else {
+                            alert(msg);
+                        }
+                    }
+                })
+                .catch(() => {
+                    const msg = 'Błąd pobierania litery.';
+                    if (window.Swal) {
+                        Swal.fire('Błąd', msg, 'error');
+                    } else {
+                        alert(msg);
+                    }
+                });
+        }
+
+        function toggleTheme() {
+            const body = document.body;
+            body.classList.toggle('light');
+            const isLight = body.classList.contains('light');
+            try {
+                localStorage.setItem('wordGameTheme', isLight ? 'light' : 'dark');
+            } catch (e) {}
+        }
+
+        function initTheme() {
+            let stored = null;
+            try {
+                stored = localStorage.getItem('wordGameTheme');
+            } catch (e) {}
+            if (stored === 'light') {
+                document.body.classList.add('light');
+            }
+        }
+
+        document.getElementById('newGameButton').addEventListener('click', startNewGame);
+        document.getElementById('guessButton').addEventListener('click', sendGuess);
+        document.getElementById('hintButton').addEventListener('click', requestHint);
+        document.getElementById('revealButton').addEventListener('click', requestReveal);
+        document.getElementById('guessInput').addEventListener('keyup', function (e) {
+            if (e.key === 'Enter') {
+                sendGuess();
+            }
+        });
+
+        document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+
+        window.addEventListener('load', function () {
+            initTheme();
+            loadPoints();
+            startNewGame();
+        });
+    </script>
+</body>
+</html>
